@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatDuration } from '../services/radioApi.js';
+import { buildClientFallbackSchedule, formatDuration } from '../services/radioApi.js';
 import { CometDialLoader } from './CometDialLoader.jsx';
 import { DigitalEqualizer } from './DigitalEqualizer.jsx';
 import { ReflectiveGlassCard } from './ReflectiveGlassCard.jsx';
+import { SlotViewer } from './SlotViewer.jsx';
 import { SpectrumVisualizer } from './SpectrumVisualizer.jsx';
 
 function formatPublicHistorySubline(item) {
@@ -43,6 +44,19 @@ export function LiveBroadcastDeck({
     duration > 0 ? Math.min(100, Math.max(0, (elapsedSeconds / duration) * 100)) : 0;
 
   const isClipOnAir = current?.type === 'clip';
+  const isOnline = Boolean(broadcastState?.live) && !error;
+
+  const fallbackSlots =
+    !broadcastState?.currentSlot && current
+      ? buildClientFallbackSchedule(
+          broadcastState?.genres || (current.genre ? [current.genre] : []),
+          current.genre || 'General'
+        )
+      : null;
+
+  const currentSlot = broadcastState?.currentSlot || fallbackSlots?.currentSlot || null;
+  const nextSlot = broadcastState?.nextSlot || fallbackSlots?.nextSlot || null;
+  const dailySchedule = broadcastState?.dailySchedule || fallbackSlots?.dailySchedule || [];
 
   // Si el servidor tardó en despertar (> 1.2s), mostramos brevemente el 100% antes de abrir la consola
   const mountTimeRef = useRef(Date.now());
@@ -77,6 +91,7 @@ export function LiveBroadcastDeck({
         badge="SCHIZOID RADIO · EMISIÓN EN VIVO"
         status="OFFLINE"
         isActive={false}
+        isOnline={false}
       >
         <div className="state-card state-card--error" role="alert">
           <h3>
@@ -97,8 +112,17 @@ export function LiveBroadcastDeck({
     <div className="broadcast-layout">
       <ReflectiveGlassCard
         badge="SCHIZOID RADIO · SEÑAL EN VIVO"
-        status={isTunedIn ? (isBuffering ? 'BUFFERING' : 'ON AIR') : 'LIVE'}
+        status={
+          isOnline
+            ? isTunedIn
+              ? isBuffering
+                ? 'BUFFERING'
+                : 'EN LÍNEA · ON AIR'
+              : 'EN LÍNEA'
+            : 'OFFLINE'
+        }
         isActive={isTunedIn}
+        isOnline={isOnline}
       >
         {showWakeupLoader ? (
           <div className="broadcast-loader-stage">
@@ -115,10 +139,12 @@ export function LiveBroadcastDeck({
           <div className="broadcast-hero">
             <SpectrumVisualizer
               analyserRef={equalizer.analyserRef}
+              isOnline={isOnline}
               isTunedIn={isTunedIn}
               isBuffering={isBuffering}
               isLoading={isLoading}
               currentTrack={current}
+              currentSlot={currentSlot}
               elapsedSeconds={elapsedSeconds}
               durationSeconds={duration}
               volume={volume}
@@ -187,10 +213,10 @@ export function LiveBroadcastDeck({
                 <div className="live-timeline__meta">
                   <span>{formatDuration(elapsedSeconds)}</span>
                   <span className="live-timeline__sync-label live-timeline__sync-label--full">
-                    ● TRANSMISIÓN EN VIVO
+                    ● TRANSMISIÓN EN LÍNEA
                   </span>
                   <span className="live-timeline__sync-label live-timeline__sync-label--short">
-                    ● EN VIVO
+                    ● EN LÍNEA
                   </span>
                   <span>{duration > 0 ? formatDuration(duration) : '--:--'}</span>
                 </div>
@@ -252,6 +278,15 @@ export function LiveBroadcastDeck({
               )}
             </div>
           </div>
+        )}
+
+        {!showWakeupLoader && currentSlot && (
+          <SlotViewer
+            currentSlot={currentSlot}
+            nextSlot={nextSlot}
+            dailySchedule={dailySchedule}
+            isOnline={isOnline}
+          />
         )}
 
         <DigitalEqualizer

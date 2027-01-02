@@ -9,8 +9,11 @@ Aplicación web oficial de **Schizoid Radio** construida con **React 19 + Vite 6
 - **Identidad corporativa y efectos visuales optimizados (inspirados en React Bits):**
   - **Fondo `GhostFibersBackground`:** shader WebGL ligero de fibras luminosas torsionadas en negro/rojo/morado oscuro (escala 0.65×, tope 28 FPS y pausa automática al cambiar de pestaña para mínimo consumo).
   - **Panel `ReflectiveGlassCard`:** cristal transparente (*glassmorphism* que deja pasar el fondo *Ghost Fibers*) combinado con superficie metálica cepillada, inclinación 3D sutil y brillo especular reactivo al cursor.
-  - **Visualizador `ElectricLogoVisualizer`:** traza el contorno alfa real de `src/assets/image/logo.png` con filamentos eléctricos y 56 arcos radiales controlados en vivo por el espectro del ecualizador y reactivos al puntero.
-  - **Loaders `CometDialLoader`:** dial circular con estela tipo cometa para estados de espera, sintonización inicial, buffering y cargas de la cabina admin.
+  - **Visualizador `SpectrumVisualizer`:** visualizador generativo puro (sin imagen del logo) con 3 escenas reactivas al espectro (`Plasma Orbital`, `Ondas & Espejo`, `Vórtice 3D`) y botón **⤢ Ampliar** a modo inmersivo en pantalla completa.
+  - **Loaders `CometDialLoader`:** dial circular con estela tipo cometa y temporizador progresivo escalado de `0%` a `100%` sobre la ventana de despertar del servidor (`15–18 s`).
+  - **Testigo de estado:** azul verdoso (`#2ef2ce`) para señal **EN LÍNEA / ON AIR** y rojo (`#ff1e3c`) para **OFFLINE**.
+- **Programación diaria de 24 franjas por género (`SlotViewer`):**
+  - Visor en tiempo real de la franja horaria activa (`01/24` a `24/24`), género en emisión, barra de avance de la hora, siguiente franja y parrilla desplegable de 24 horas (máximo 2 franjas de Reggae y distribución uniforme del resto).
 - **Emisión continua única (Live Broadcasting):**
   - El oyente no controla la reproducción (no puede elegir pistas, adelantar, retroceder ni pausar en diferido).
   - Un único botón **Sintonizar en vivo / Desconectar señal** conecta el receptor al segundo exacto de la señal maestra del servidor mediante **SSE** (`/api/broadcast/events`), con autocorrección de deriva, barra de progreso en vivo de solo lectura, control de volumen, **A continuación** y bitácora **Recién sonó**.
@@ -45,14 +48,15 @@ Aplicación web oficial de **Schizoid Radio** construida con **React 19 + Vite 6
     ├── services/
     │   └── radioApi.js               # Cliente REST/SSE para broadcast, streams y API admin
     └── components/
-        ├── Header.jsx                # Logo, estado ON AIR, contador de oyentes y acceso Cabina Admin
+        ├── Header.jsx                # Logo, testigo EN LÍNEA (azul verdoso) / OFFLINE (rojo), franja activa y Cabina Admin
         ├── GhostFibersBackground.jsx # Fondo WebGL Ghost Fibers optimizado para bajo consumo
         ├── ReflectiveGlassCard.jsx   # Panel de cristal transparente + acabado metálico reflectivo
-        ├── ElectricLogoVisualizer.jsx# Logo eléctrico reactivo al espectro de audio y al puntero
-        ├── CometDialLoader.jsx       # Loader circular Comet Dial para esperas y buffering
-        ├── LiveBroadcastDeck.jsx     # Consola de recepción en vivo, línea de tiempo, Up Next e historial
+        ├── SpectrumVisualizer.jsx    # Visualizador generativo sin logo + modo inmersivo pantalla completa
+        ├── SlotViewer.jsx            # Visor de franja horaria actual y parrilla diaria de 24 franjas por género
+        ├── CometDialLoader.jsx       # Loader circular Comet Dial con progreso 0–100% de despertar (15–18 s)
+        ├── LiveBroadcastDeck.jsx     # Consola pública limpia (estándar radio online), línea de tiempo e historial
         ├── DigitalEqualizer.jsx      # Controles del ecualizador digital de 7 bandas, presets y medidores LED
-        └── AdminPanel.jsx            # Login admin, cargador de audios y automatización de cabina
+        └── AdminPanel.jsx            # Login admin, ficha técnica interna de pistas, cargador y automatización
 ```
 
 ---

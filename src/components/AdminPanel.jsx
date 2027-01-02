@@ -119,7 +119,7 @@ export function AdminPanel({
   const [settings, setSettings] = useState({
     insertClipEveryNSongs: 2,
     enabledCategories: ['connector', 'jingle', 'ad', 'utility'],
-    activeGenre: 'ALL',
+    activeGenre: 'SCHEDULE_24H',
   });
   const [loadingClips, setLoadingClips] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -453,6 +453,19 @@ export function AdminPanel({
               </>
             )}
             <strong>{effectiveState?.listenersCount || 0}</strong> oyentes conectados
+            {effectiveState?.currentSlot && (
+              <>
+                {' '}
+                · Franja{' '}
+                <strong>
+                  {String(effectiveState.currentSlot.slotNumber).padStart(2, '0')}/24
+                </strong>{' '}
+                ({effectiveState.currentSlot.rangeLabel}):{' '}
+                <strong>
+                  {effectiveState.currentSlot.activeGenre || effectiveState.currentSlot.genre}
+                </strong>
+              </>
+            )}
           </p>
         </div>
         <div className="admin-topbar__actions">
@@ -650,10 +663,13 @@ export function AdminPanel({
                   setSettings((prev) => ({ ...prev, activeGenre: e.target.value }))
                 }
               >
-                <option value="ALL">Todos los géneros (rotación completa)</option>
+                <option value="SCHEDULE_24H">
+                  Automático: 24 franjas por género (máx. 2 franjas Reggae)
+                </option>
+                <option value="ALL">Rotación libre: todos los géneros mezclados</option>
                 {availableGenres.map((genre) => (
                   <option key={genre} value={genre}>
-                    Solo género: {genre}
+                    Forzar fijo: {genre}
                   </option>
                 ))}
               </select>

@@ -4,21 +4,27 @@ export function Header({
   isTunedIn,
   isLive,
   listenersCount,
+  currentSlot,
   activeView,
   isAdminAuthenticated,
   onToggleView,
 }) {
-  const statusLabel = isTunedIn
-    ? 'ON AIR'
-    : isLive
-      ? 'EN VIVO'
-      : 'OFFLINE';
+  const statusLabel = isLive
+    ? isTunedIn
+      ? 'EN LÍNEA · ON AIR'
+      : 'EN LÍNEA'
+    : 'OFFLINE';
 
-  const statusClass = isTunedIn
-    ? 'status-pill status-pill--live'
-    : isLive
-      ? 'status-pill status-pill--ready'
-      : 'status-pill status-pill--offline';
+  const statusClass = isLive
+    ? isTunedIn
+      ? 'status-pill status-pill--online status-pill--tuned'
+      : 'status-pill status-pill--online'
+    : 'status-pill status-pill--offline';
+
+  const slotNumber = currentSlot
+    ? String(currentSlot.slotNumber || (currentSlot.hour ?? 0) + 1).padStart(2, '0')
+    : null;
+  const slotGenre = currentSlot?.activeGenre || currentSlot?.genre || null;
 
   return (
     <header className="radio-header">
@@ -55,6 +61,15 @@ export function Header({
           <span className="status-pill__dot" aria-hidden="true" />
           {statusLabel}
         </span>
+
+        {currentSlot && slotGenre && (
+          <span
+            className="meta-pill meta-pill--slot"
+            title={`Franja ${slotNumber}/24 (${currentSlot.rangeLabel || ''}): ${slotGenre}`}
+          >
+            Franja {slotNumber}/24 · {slotGenre}
+          </span>
+        )}
 
         <span className="meta-pill" title="Oyentes sintonizados en vivo">
           {listenersCount} {listenersCount === 1 ? 'oyente en línea' : 'oyentes en línea'}

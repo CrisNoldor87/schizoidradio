@@ -11,6 +11,7 @@ export function ReflectiveGlassCard({
   badge = 'SCHIZOID UNIT // CH-01',
   status = 'LIVE SYNC',
   isActive = false,
+  isOnline = true,
 }) {
   const cardRef = useRef(null);
   const rafRef = useRef(0);
@@ -73,7 +74,11 @@ export function ReflectiveGlassCard({
         {/* Cabecera metálica sutil estilo Reflective Card */}
         <div className="reflective-card__chrome-bar">
           <span className="reflective-card__badge">{badge}</span>
-          <span className="reflective-card__status">
+          <span
+            className={`reflective-card__status ${
+              isOnline ? 'reflective-card__status--online' : 'reflective-card__status--offline'
+            }`}
+          >
             <span className="reflective-card__status-dot" aria-hidden="true" />
             {status}
           </span>

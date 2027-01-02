@@ -44,10 +44,81 @@ function estimateTrackDuration(sizeBytes = 0, mimeType = '') {
   return Math.max(30, Math.min(3600, Math.round(sizeBytes / rate)));
 }
 
+function isReggaeName(name = '') {
+  return /regg(?:ae|uea?|ue)/i.test(
+    String(name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+  );
+}
+
+export function buildClientFallbackSchedule(genres = [], fallbackGenre = 'General') {
+  const clean = [...new Set(genres.map((g) => String(g || '').trim()).filter(Boolean))];
+  const assigned = new Array(24).fill(fallbackGenre || 'General');
+
+  if (clean.length > 0) {
+    const reggae = clean.filter(isReggaeName);
+    const others = clean.filter((g) => !isReggaeName(g));
+
+    if (others.length === 0) {
+      for (let h = 0; h < 24; h += 1) assigned[h] = reggae[h % reggae.length];
+    } else if (reggae.length === 0) {
+      for (let h = 0; h < 24; h += 1) assigned[h] = others[h % others.length];
+      if (others.length >= 3 && assigned[23] === assigned[0]) {
+        [assigned[22], assigned[23]] = [assigned[23], assigned[22]];
+      }
+    } else {
+      const reggaeHours = others.length <= 22 ? [2, 14] : [14];
+      const set = new Set(reggaeHours);
+      reggaeHours.forEach((hr, idx) => {
+        assigned[hr] = reggae[idx % reggae.length];
+      });
+      let cursor = 0;
+      for (let h = 0; h < 24; h += 1) {
+        if (set.has(h)) continue;
+        assigned[h] = others[cursor % others.length];
+        cursor += 1;
+      }
+      if (others.length >= 3 && assigned[23] === assigned[0]) {
+        [assigned[22], assigned[23]] = [assigned[23], assigned[22]];
+      }
+    }
+  }
+
+  const dailySchedule = assigned.map((genre, hour) => {
+    const startLabel = `${String(hour).padStart(2, '0')}:00`;
+    const endLabel = `${String((hour + 1) % 24).padStart(2, '0')}:00`;
+    return {
+      slotNumber: hour + 1,
+      hour,
+      startLabel,
+      endLabel,
+      rangeLabel: `${startLabel} – ${endLabel}`,
+      genre,
+      isReggae: isReggaeName(genre),
+    };
+  });
+
+  const nowDate = new Date();
+  const hour = nowDate.getHours();
+  const progressPct = Math.round(((nowDate.getMinutes() * 60 + nowDate.getSeconds()) / 3600) * 100);
+  const currentSlot = {
+    ...dailySchedule[hour],
+    activeGenre: dailySchedule[hour].genre,
+    effectiveGenre: dailySchedule[hour].genre,
+    mode: 'schedule_24h',
+    progressPct,
+  };
+  const nextSlot = dailySchedule[(hour + 1) % 24];
+
+  return { dailySchedule, currentSlot, nextSlot };
+}
+
 function buildFallbackBroadcastFromTracks(tracksPayload) {
   const tracks = Array.isArray(tracksPayload?.tracks) ? tracksPayload.tracks : [];
   const genres = Array.isArray(tracksPayload?.genres) ? tracksPayload.genres : [];
   const serverTimeMs = Date.now();
+  const fallbackSchedule = buildClientFallbackSchedule(genres);
 
   if (tracks.length === 0) {
     return {
@@ -63,18 +134,23 @@ function buildFallbackBroadcastFromTracks(tracksPayload) {
       listenersCount: 1,
       totalTracks: 0,
       genres,
-      broadcastSettings: { activeGenre: 'ALL', insertClipEveryNSongs: 0 },
+      ...fallbackSchedule,
+      broadcastSettings: { activeGenre: 'SCHEDULE_24H', insertClipEveryNSongs: 0 },
     };
   }
 
-  const durations = tracks.map((t) => estimateTrackDuration(t.size, t.mimeType));
+  const activeGenre = fallbackSchedule.currentSlot.genre;
+  const genrePool = tracks.filter((t) => t.genre === activeGenre);
+  const effectiveTracks = genrePool.length > 0 ? genrePool : tracks;
+
+  const durations = effectiveTracks.map((t) => estimateTrackDuration(t.size, t.mimeType));
   const totalCycleSec = durations.reduce((acc, d) => acc + d, 0);
   const nowSec = Math.floor(serverTimeMs / 1000) % totalCycleSec;
 
   let cursor = 0;
   let activeIdx = 0;
   let offsetSeconds = 0;
-  for (let i = 0; i < tracks.length; i += 1) {
+  for (let i = 0; i < effectiveTracks.length; i += 1) {
     if (nowSec < cursor + durations[i]) {
       activeIdx = i;
       offsetSeconds = nowSec - cursor;
@@ -84,7 +160,7 @@ function buildFallbackBroadcastFromTracks(tracksPayload) {
   }
 
   const toItem = (idx) => {
-    const t = tracks[idx];
+    const t = effectiveTracks[idx];
     const dur = durations[idx];
     return {
       queueKey: `fallback-${t.id}`,
@@ -101,7 +177,7 @@ function buildFallbackBroadcastFromTracks(tracksPayload) {
   };
 
   const currentItem = toItem(activeIdx);
-  const nextItem = toItem((activeIdx + 1) % tracks.length);
+  const nextItem = toItem((activeIdx + 1) % effectiveTracks.length);
   const startedAtMs = serverTimeMs - offsetSeconds * 1000;
 
   return {
@@ -119,7 +195,8 @@ function buildFallbackBroadcastFromTracks(tracksPayload) {
     listenersCount: 1,
     totalTracks: tracks.length,
     genres,
-    broadcastSettings: { activeGenre: 'ALL', insertClipEveryNSongs: 0 },
+    ...fallbackSchedule,
+    broadcastSettings: { activeGenre: 'SCHEDULE_24H', insertClipEveryNSongs: 0 },
   };
 }
 

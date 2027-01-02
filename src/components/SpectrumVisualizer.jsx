@@ -46,10 +46,12 @@ function drawPolygon(ctx, cx, cy, radius, sides, rotation) {
  */
 export function SpectrumVisualizer({
   analyserRef,
+  isOnline = false,
   isTunedIn,
   isBuffering,
   isLoading,
   currentTrack,
+  currentSlot = null,
   elapsedSeconds = 0,
   durationSeconds = 0,
   volume = 0.85,
@@ -421,8 +423,18 @@ export function SpectrumVisualizer({
           </div>
         )}
 
-        <span className="electric-stage__badge">
-          {isTunedIn ? (isBuffering ? 'BUFFERING' : 'ON AIR · LIVE SPECTRUM') : 'SPECTRUM READY'}
+        <span
+          className={`electric-stage__badge ${
+            isOnline ? 'electric-stage__badge--online' : 'electric-stage__badge--offline'
+          }`}
+        >
+          {isOnline
+            ? isTunedIn
+              ? isBuffering
+                ? 'BUFFERING'
+                : 'ON AIR · EN LÍNEA'
+              : 'EN LÍNEA · SPECTRUM'
+            : 'OFFLINE'}
         </span>
       </div>
 
@@ -446,8 +458,20 @@ export function SpectrumVisualizer({
             <div className={`viz-theater__hud ${hudVisible ? 'viz-theater__hud--visible' : ''}`}>
               <div className="viz-theater__topbar">
                 <div className="viz-theater__brand">
-                  <span className="viz-theater__dot" aria-hidden="true" />
-                  <span>SCHIZOID RADIO · VISUALIZADOR EN VIVO</span>
+                  <span
+                    className={`viz-theater__dot ${
+                      isOnline ? 'viz-theater__dot--online' : 'viz-theater__dot--offline'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    SCHIZOID RADIO · {isOnline ? 'EN LÍNEA' : 'OFFLINE'}
+                    {currentSlot
+                      ? ` · FRANJA ${String(currentSlot.slotNumber || 1).padStart(2, '0')}/24 (${
+                          currentSlot.activeGenre || currentSlot.genre
+                        })`
+                      : ''}
+                  </span>
                 </div>
 
                 <div className="viz-theater__modes" role="tablist" aria-label="Escenas visuales">

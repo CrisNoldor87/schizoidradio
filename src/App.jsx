@@ -434,8 +434,9 @@ export default function App() {
       <div className="app-container">
         <Header
           isTunedIn={isTunedIn}
-          isLive={Boolean(broadcastState?.live)}
+          isLive={Boolean(broadcastState?.live) && !error}
           listenersCount={broadcastState?.listenersCount || 0}
+          currentSlot={broadcastState?.currentSlot || null}
           activeView={activeView}
           isAdminAuthenticated={Boolean(adminToken)}
           onToggleView={() => setActiveView((view) => (view === 'admin' ? 'radio' : 'admin'))}
