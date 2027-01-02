@@ -9,21 +9,26 @@ const VERTEX_SHADER = `
   }
 `;
 
-// Shader ligero inspirado en React Bits `backgrounds/ghost-fibers`:
-// solo 4 capas de fibras luminosas torsionadas con profundidad suave,
-// paleta corporativa Schizoid Radio (negro profundo, rojo carmesí y morado oscuro).
+// Shader Ghost Fibers con coordenadas isótropas basadas en min(u_res.x, u_res.y)
+// para evitar estiramiento en pantallas móviles verticales u horizontales.
 const FRAGMENT_SHADER = `
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
+  precision highp float;
+  #else
   precision mediump float;
+  #endif
+
   varying vec2 v_uv;
   uniform float u_time;
   uniform vec2 u_res;
   uniform float u_energy;
 
   void main() {
-    vec2 uv = (v_uv - 0.5) * vec2(u_res.x / max(u_res.y, 1.0), 1.0);
+    float minDim = max(1.0, min(u_res.x, u_res.y));
+    vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / minDim;
+    vec2 span = u_res / minDim;
     float t = u_time * 0.22;
 
-    // Base negro profundo con tinte morado abisal
     vec3 col = vec3(0.018, 0.014, 0.028);
 
     vec3 darkPurple = vec3(0.32, 0.06, 0.48);
@@ -32,35 +37,30 @@ const FRAGMENT_SHADER = `
     vec3 hotRed     = vec3(1.00, 0.18, 0.30);
 
     float accumGlow = 0.0;
+    float spreadY = 0.16 * min(1.65, 0.78 + 0.38 * span.y);
 
-    // 4 bandas de fibras con torsión y profundidad (bajo costo GPU)
     for (int i = 0; i < 4; i++) {
       float fi = float(i);
       float depth = 0.55 + fi * 0.26;
       float speed = t * (0.75 + fi * 0.18);
 
-      // Torsión suave por capa
-      float angle = fi * 0.42 + sin(speed * 0.55 + fi) * 0.18;
+      float angle = -0.28 + fi * 0.38 + sin(speed * 0.55 + fi) * 0.18;
       float ca = cos(angle);
       float sa = sin(angle);
       vec2 p = mat2(ca, -sa, sa, ca) * uv;
 
-      // Ondulación tipo cinta de fibras finas
       float wave =
-        sin(p.x * (2.6 + fi * 0.65) + speed * 1.4 + fi * 1.7) * 0.22 +
-        cos(p.x * (4.8 - fi * 0.4) - speed * 0.9 + p.y * 1.6) * 0.085;
+        sin(p.x * (2.5 + fi * 0.6) + speed * 1.4 + fi * 1.7) * 0.22 +
+        cos(p.x * (4.6 - fi * 0.4) - speed * 0.9 + p.y * 1.6) * 0.085;
 
-      float dist = abs(p.y - wave + (fi - 1.5) * 0.16);
+      float dist = abs(p.y - wave + (fi - 1.5) * spreadY);
 
-      // Núcleo nítido + halo suave tipo depth-of-field
-      float core = exp(-dist * (36.0 - fi * 5.0));
-      float ribbon = exp(-dist * (7.5 - fi * 1.1));
+      float core = exp(-dist * (34.0 - fi * 4.5));
+      float ribbon = exp(-dist * (7.2 - fi * 1.0));
 
-      // Micro-fibras internas dentro de la cinta
-      float micro = 0.55 + 0.45 * sin((p.y - wave) * 68.0 + p.x * 8.0 - speed * 2.4);
+      float micro = 0.55 + 0.45 * sin((p.y - wave) * 66.0 + p.x * 8.0 - speed * 2.4);
       float fiber = (core * 0.85 + ribbon * 0.32 * micro) / depth;
 
-      // Alternamos tono entre morado oscuro y rojo carmesí
       float mixFactor = 0.5 + 0.5 * sin(p.x * 1.8 + speed + fi * 2.1);
       vec3 bandColor = mix(darkPurple, crimsonRed, mixFactor);
       bandColor = mix(bandColor, mix(deepViolet, hotRed, mixFactor), core);
@@ -69,9 +69,9 @@ const FRAGMENT_SHADER = `
       accumGlow += ribbon * 0.06;
     }
 
-    // Viñeta oscura para mantener legibilidad total del primer plano
-    float vignette = smoothstep(1.35, 0.25, length(uv));
-    col *= (0.42 + 0.58 * vignette);
+    vec2 normScreen = (v_uv - 0.5) * 2.0;
+    float vignette = smoothstep(1.55, 0.25, length(normScreen));
+    col *= (0.44 + 0.56 * vignette);
     col += darkPurple * accumGlow * 0.18 * vignette;
 
     gl_FragColor = vec4(col, 1.0);
@@ -91,11 +91,9 @@ function compileShader(gl, type, source) {
 }
 
 /**
- * Fondo animado Ghost Fibers optimizado para bajo consumo:
- * - Escala interna reducida (~0.65x DPR) para ahorrar ~75% de carga GPU
- * - Limitado a ~28 FPS (suave y silencioso)
- * - Se pausa automáticamente si la pestaña está oculta
- * - Respaldo Canvas 2D ligero si WebGL no está disponible
+ * Fondo animado Ghost Fibers optimizado y proporcional en cualquier relación de aspecto:
+ * - Mantiene relación 1:1 exacta respecto al contenedor real (sin clamp asimétrico que estire en móvil)
+ * - Compensa DPR en pantallas Retina móviles manteniendo bajo consumo (~28 FPS)
  */
 export function GhostFibersBackground({ active = false }) {
   const canvasRef = useRef(null);
@@ -123,10 +121,15 @@ export function GhostFibersBackground({ active = false }) {
     let disposed = false;
 
     const resize = () => {
-      // Escala reducida deliberadamente para bajar consumo de GPU y suavizar el depth-of-field
-      const scale = 0.65;
-      const w = Math.max(320, Math.floor(window.innerWidth * scale));
-      const h = Math.max(200, Math.floor(window.innerHeight * scale));
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(1, rect.width || window.innerWidth || 360);
+      const cssH = Math.max(1, rect.height || window.innerHeight || 640);
+      // Escala uniforme en ambos ejes para conservar proporción exacta en móvil y escritorio
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const uniformScale = 0.68 * dpr;
+      const w = Math.max(64, Math.round(cssW * uniformScale));
+      const h = Math.max(64, Math.round(cssH * uniformScale));
+
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -138,6 +141,19 @@ export function GhostFibersBackground({ active = false }) {
 
     resize();
     window.addEventListener('resize', resize, { passive: true });
+    window.visualViewport?.addEventListener('resize', resize, { passive: true });
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(resize);
+      resizeObserver.observe(canvas);
+    }
+
+    const cleanupResize = () => {
+      window.removeEventListener('resize', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
+      resizeObserver?.disconnect();
+    };
 
     if (gl) {
       const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
@@ -168,7 +184,7 @@ export function GhostFibersBackground({ active = false }) {
           const uRes = gl.getUniformLocation(program, 'u_res');
           const uEnergy = gl.getUniformLocation(program, 'u_energy');
 
-          const frameInterval = 1000 / 28; // Tope 28 FPS para bajo consumo
+          const frameInterval = 1000 / 28;
           let lastRender = 0;
           let elapsed = 0;
           let smoothedEnergy = activeRef.current ? 1 : 0.25;
@@ -199,7 +215,7 @@ export function GhostFibersBackground({ active = false }) {
           return () => {
             disposed = true;
             window.cancelAnimationFrame(rafId);
-            window.removeEventListener('resize', resize);
+            cleanupResize();
             gl.deleteBuffer(buffer);
             gl.deleteProgram(program);
             gl.deleteShader(vs);
@@ -209,10 +225,9 @@ export function GhostFibersBackground({ active = false }) {
       }
     }
 
-    // Fallback Canvas 2D ultraligero si WebGL no está disponible
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      return () => window.removeEventListener('resize', resize);
+      return cleanupResize;
     }
 
     let lastRender = 0;
@@ -226,18 +241,19 @@ export function GhostFibersBackground({ active = false }) {
         lastRender = now;
         const w = canvas.width;
         const h = canvas.height;
+        const minDim = Math.min(w, h);
         ctx.fillStyle = '#050408';
         ctx.fillRect(0, 0, w, h);
 
         for (let l = 0; l < 4; l += 1) {
           ctx.beginPath();
           const yBase = h * (0.24 + l * 0.17);
-          for (let x = 0; x <= w; x += 18) {
-            const nx = x / w;
+          for (let x = 0; x <= w; x += 16) {
+            const nx = x / Math.max(1, minDim);
             const y =
               yBase +
-              Math.sin(nx * 4.5 + t * (1 + l * 0.25) + l * 1.4) * (h * 0.08) +
-              Math.cos(nx * 8.0 - t * 0.7 + l) * (h * 0.03);
+              Math.sin(nx * 3.8 + t * (1 + l * 0.25) + l * 1.4) * (minDim * 0.08) +
+              Math.cos(nx * 7.2 - t * 0.7 + l) * (minDim * 0.03);
             if (x === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
           }
@@ -255,7 +271,7 @@ export function GhostFibersBackground({ active = false }) {
     return () => {
       disposed = true;
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      cleanupResize();
     };
   }, []);
 

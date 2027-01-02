@@ -717,6 +717,8 @@ code {
 }
 
 .electric-stage__canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -966,6 +968,8 @@ code {
 }
 
 .viz-theater__canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -2511,7 +2515,10 @@ code {
   }
 
   .electric-stage {
-    width: min(252px, 100%);
+    width: 100%;
+    max-width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 310px;
     margin: 0 auto;
   }
 
@@ -2613,7 +2620,10 @@ code {
   }
 
   .electric-stage {
-    width: min(236px, 100%);
+    width: 100%;
+    max-width: 100%;
+    aspect-ratio: 4 / 3;
+    max-height: 270px;
   }
 
   .viz-mini-btn {
@@ -2797,5 +2807,32 @@ code {
 
   .slot-viewer__toggle {
     width: 100%;
+  }
+}
+
+/* Móvil en orientación horizontal (landscape de baja altura) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .viz-theater__hud {
+    padding: 0.55rem 0.85rem;
+  }
+
+  .viz-theater__topbar {
+    padding: 0.48rem 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .viz-theater__bottombar {
+    flex-direction: row;
+    align-items: center;
+    padding: 0.55rem 0.85rem;
+    gap: 0.65rem 1rem;
+  }
+
+  .viz-theater__title {
+    font-size: 0.98rem;
+  }
+
+  .viz-theater__progress {
+    margin-top: 0.18rem;
   }
 }

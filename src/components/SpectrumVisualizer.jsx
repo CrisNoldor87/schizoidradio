@@ -110,9 +110,12 @@ function initWebGlPipeline(canvas) {
   const programs = new Map();
 
   function renderFrame(modeId, metrics, elapsed, pointer, clickPulse) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const w = Math.max(64, Math.floor((canvas.clientWidth || 248) * dpr));
-    const h = Math.max(64, Math.floor((canvas.clientHeight || 248) * dpr));
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(1, rect.width || canvas.clientWidth || 268);
+    const cssH = Math.max(1, rect.height || canvas.clientHeight || 268);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+    const w = Math.max(64, Math.round(cssW * dpr));
+    const h = Math.max(64, Math.round(cssH * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -436,27 +439,31 @@ export function SpectrumVisualizer({
           if (is2dMode) {
             const ctx = activeCanvas.getContext('2d');
             if (ctx) {
-              const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-              const w = activeCanvas.clientWidth || 248;
-              const h = activeCanvas.clientHeight || 248;
-              if (
-                activeCanvas.width !== Math.floor(w * dpr) ||
-                activeCanvas.height !== Math.floor(h * dpr)
-              ) {
-                activeCanvas.width = Math.floor(w * dpr);
-                activeCanvas.height = Math.floor(h * dpr);
+              const rect = activeCanvas.getBoundingClientRect();
+              const cssW = Math.max(1, rect.width || activeCanvas.clientWidth || 268);
+              const cssH = Math.max(1, rect.height || activeCanvas.clientHeight || 268);
+              const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+              const targetW = Math.max(64, Math.round(cssW * dpr));
+              const targetH = Math.max(64, Math.round(cssH * dpr));
+              if (activeCanvas.width !== targetW || activeCanvas.height !== targetH) {
+                activeCanvas.width = targetW;
+                activeCanvas.height = targetH;
               }
 
+              const w = targetW / dpr;
+              const h = targetH / dpr;
+
               ctx.save();
-              ctx.scale(dpr, dpr);
+              ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
               ctx.fillStyle = expandedRef.current ? '#040208' : '#06030b';
               ctx.fillRect(0, 0, w, h);
 
               const cx = w / 2;
               const cy = h / 2;
               const minDim = Math.min(w, h);
+              const maxDim = Math.max(w, h);
 
-              const glowR = minDim * (0.48 + metrics.bass * 0.24);
+              const glowR = maxDim * (0.5 + metrics.bass * 0.22);
               const amb = ctx.createRadialGradient(cx, cy, minDim * 0.04, cx, cy, glowR);
               amb.addColorStop(
                 0,
@@ -850,10 +857,11 @@ function renderPlasmaOrbital(
 ) {
   const count = smoothBins.length;
   const baseR = minDim * (0.205 + bass * 0.065 + punch * 0.035);
+  const particleSpan = Math.hypot(w, h) * 0.62;
 
   for (const p of particles) {
     p.angle += p.speed * dt * (1 + bass * 2.5 + punch * 1.4);
-    const pr = minDim * p.radiusNorm * (0.85 + mids * 0.35);
+    const pr = particleSpan * p.radiusNorm * (0.72 + mids * 0.32);
     const px = cx + Math.cos(p.angle) * pr;
     const py = cy + Math.sin(p.angle) * pr;
     ctx.fillStyle =
