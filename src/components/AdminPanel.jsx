@@ -7,6 +7,7 @@ import {
   adminSkipBroadcast,
   adminTriggerClip,
   deleteAdminClip,
+  fetchAdminBroadcastState,
   fetchAdminClips,
   formatAudioBadge,
   formatBytes,
@@ -44,6 +45,60 @@ function detectLocalAudioDuration(file) {
   });
 }
 
+function TechMonitorItem({ label, item }) {
+  if (!item) {
+    return (
+      <div className="tech-monitor-box">
+        <span className="on-air-mini__label">{label}</span>
+        <p className="muted-copy">Sin elemento activo</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="tech-monitor-box">
+      <div className="tech-monitor-box__top">
+        <span className="on-air-mini__label">{label}</span>
+        {item.metadataSource && (
+          <span className="tag tag--verified">{item.metadataSource}</span>
+        )}
+      </div>
+
+      <p className="on-air-mini__title">{item.title}</p>
+      <p className="on-air-mini__sub">
+        {item.artist || 'Artista desconocido'}
+        {item.album ? ` · ${item.album}` : ''}
+        {item.year ? ` (${item.year})` : ''}
+      </p>
+
+      <div className="tech-kv-list">
+        {item.name && (
+          <div className="tech-kv">
+            <span>Archivo:</span>
+            <code>{item.name}</code>
+          </div>
+        )}
+        {item.folder && (
+          <div className="tech-kv">
+            <span>Ruta Drive:</span>
+            <code>{item.folder}</code>
+          </div>
+        )}
+        <div className="tech-kv-pills">
+          <span className="tag tag--red">
+            {item.quality || item.format || formatAudioBadge(item.mimeType, item.name)}
+          </span>
+          {item.size > 0 && <span className="tag">{formatBytes(item.size)}</span>}
+          {item.trackNumber && <span className="tag">Pista #{item.trackNumber}</span>}
+          <span className="tag">
+            {formatDuration(item.durationSeconds)} ({item.durationConfirmed ? 'Exacta' : 'Estimada'})
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function AdminPanel({
   token,
   adminUser,
@@ -58,7 +113,8 @@ export function AdminPanel({
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  // Admin dashboard state
+  // Admin dashboard state (con metadatos técnicos completos solo para Admin)
+  const [adminState, setAdminState] = useState(null);
   const [clips, setClips] = useState([]);
   const [settings, setSettings] = useState({
     insertClipEveryNSongs: 2,
@@ -83,16 +139,34 @@ export function AdminPanel({
     setFeedback({ type, text });
   }, []);
 
+  const refreshAdminDiagnostics = useCallback(async () => {
+    if (!token) return;
+    try {
+      const { state } = await fetchAdminBroadcastState(token);
+      if (state) {
+        setAdminState(state);
+      }
+    } catch {
+      // noop
+    }
+  }, [token]);
+
   const loadAdminData = useCallback(async () => {
     if (!token) {
       return;
     }
     setLoadingClips(true);
     try {
-      const data = await fetchAdminClips(token);
-      setClips(Array.isArray(data.clips) ? data.clips : []);
-      if (data.broadcastSettings) {
-        setSettings(data.broadcastSettings);
+      const [clipsData, diagData] = await Promise.all([
+        fetchAdminClips(token),
+        fetchAdminBroadcastState(token).catch(() => ({ state: null })),
+      ]);
+      setClips(Array.isArray(clipsData.clips) ? clipsData.clips : []);
+      if (clipsData.broadcastSettings) {
+        setSettings(clipsData.broadcastSettings);
+      }
+      if (diagData?.state) {
+        setAdminState(diagData.state);
       }
     } catch (err) {
       if (err.status === 401) {
@@ -111,6 +185,20 @@ export function AdminPanel({
       loadAdminData();
     }
   }, [token, loadAdminData]);
+
+  // Refrescar ficha técnica cuando cambia la pista activa en la radio
+  const liveQueueKey = broadcastState?.currentItem?.queueKey;
+  useEffect(() => {
+    if (token && liveQueueKey) {
+      refreshAdminDiagnostics();
+    }
+  }, [token, liveQueueKey, refreshAdminDiagnostics]);
+
+  const applyNewAdminState = (state) => {
+    if (!state) return;
+    setAdminState(state);
+    onBroadcastStateUpdated(state);
+  };
 
   const handleLoginSubmit = async (event) => {
     event.preventDefault();
@@ -217,9 +305,7 @@ export function AdminPanel({
     setBusyAction(`trigger-${mode}-${clip.id}`);
     try {
       const { state } = await adminTriggerClip(token, clip.id, mode);
-      if (state) {
-        onBroadcastStateUpdated(state);
-      }
+      applyNewAdminState(state);
       showNotice(
         'success',
         mode === 'now'
@@ -241,9 +327,7 @@ export function AdminPanel({
       if (broadcastSettings) {
         setSettings(broadcastSettings);
       }
-      if (state) {
-        onBroadcastStateUpdated(state);
-      }
+      applyNewAdminState(state);
       showNotice('success', 'Reglas de programación automática actualizadas.');
     } catch (err) {
       showNotice('error', err.message);
@@ -266,9 +350,7 @@ export function AdminPanel({
     setBusyAction('skip');
     try {
       const { state } = await adminSkipBroadcast(token);
-      if (state) {
-        onBroadcastStateUpdated(state);
-      }
+      applyNewAdminState(state);
       showNotice('success', 'Se avanzó a la siguiente pista para todos los oyentes.');
     } catch (err) {
       showNotice('error', err.message);
@@ -281,9 +363,7 @@ export function AdminPanel({
     setBusyAction('refresh-drive');
     try {
       const { state } = await adminRefreshLibrary(token);
-      if (state) {
-        onBroadcastStateUpdated(state);
-      }
+      applyNewAdminState(state);
       showNotice(
         'success',
         `Librería de Google Drive refrescada (${state?.totalTracks || 0} pistas indexadas).`
@@ -303,7 +383,7 @@ export function AdminPanel({
           <p className="brand-eyebrow">CONTROL DE CABINA</p>
           <h2>Acceso Administrador</h2>
           <p className="muted-copy">
-            Inicia sesión para cargar conectores, jingles, publicidades y gestionar la emisión en vivo.
+            Inicia sesión para cargar conectores, jingles, publicidades y ver el diagnóstico técnico de emisión.
           </p>
 
           <form className="admin-form" onSubmit={handleLoginSubmit}>
@@ -311,6 +391,7 @@ export function AdminPanel({
               <span>Usuario</span>
               <input
                 type="text"
+                name="username"
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -323,6 +404,7 @@ export function AdminPanel({
               <span>Contraseña</span>
               <input
                 type="password"
+                name="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -350,7 +432,8 @@ export function AdminPanel({
     );
   }
 
-  const availableGenres = broadcastState?.genres || [];
+  const effectiveState = adminState || broadcastState;
+  const availableGenres = effectiveState?.genres || [];
   const filteredClips =
     categoryFilter === 'ALL'
       ? clips
@@ -363,8 +446,13 @@ export function AdminPanel({
           <span className="brand-eyebrow">CABINA DE CONTROL · SCHIZOID RADIO</span>
           <h2>Panel de Administrador</h2>
           <p className="muted-copy">
-            Conectado como <strong>{adminUser?.username || 'admin72'}</strong> · La radio sigue
-            sonando en vivo mientras gestionas las grabaciones.
+            Conectado como <strong>{adminUser?.username || 'admin72'}</strong> ·{' '}
+            {effectiveState?.totalTracks !== undefined && (
+              <>
+                <strong>{effectiveState.totalTracks}</strong> pistas en catálogo Drive ·{' '}
+              </>
+            )}
+            <strong>{effectiveState?.listenersCount || 0}</strong> oyentes conectados
           </p>
         </div>
         <div className="admin-topbar__actions">
@@ -400,6 +488,28 @@ export function AdminPanel({
           {feedback.text}
         </div>
       )}
+
+      {/* Monitor técnico exclusivo del administrador (oculto al público general) */}
+      <div className="admin-card">
+        <div className="admin-clips-head">
+          <div>
+            <span className="schedule-card__eyebrow">DIAGNÓSTICO INTERNO (SOLO ADMIN)</span>
+            <h3>Ficha técnica de pistas en antena</h3>
+          </div>
+          <button
+            type="button"
+            className="btn btn--ghost btn--compact"
+            onClick={refreshAdminDiagnostics}
+          >
+            Actualizar ficha
+          </button>
+        </div>
+
+        <div className="tech-monitor-grid">
+          <TechMonitorItem label="AL AIRE AHORA" item={effectiveState?.currentItem} />
+          <TechMonitorItem label="A CONTINUACIÓN" item={effectiveState?.nextItem} />
+        </div>
+      </div>
 
       <div className="admin-grid">
         {/* Módulo 1: Subida de nuevas grabaciones */}
@@ -497,27 +607,6 @@ export function AdminPanel({
           <div className="admin-card__head">
             <span className="schedule-card__eyebrow">AUTOMATIZACIÓN DE CABINA</span>
             <h3>Reglas de emisión continua</h3>
-          </div>
-
-          <div className="on-air-mini">
-            <div>
-              <span className="on-air-mini__label">AL AIRE AHORA</span>
-              <p className="on-air-mini__title">
-                {broadcastState?.currentItem?.title || 'Sin emisión activa'}
-              </p>
-              {broadcastState?.currentItem?.artist && (
-                <p className="on-air-mini__sub">{broadcastState.currentItem.artist}</p>
-              )}
-            </div>
-            <div>
-              <span className="on-air-mini__label">A CONTINUACIÓN</span>
-              <p className="on-air-mini__title">
-                {broadcastState?.nextItem?.title || '—'}
-              </p>
-              {broadcastState?.nextItem?.artist && (
-                <p className="on-air-mini__sub">{broadcastState.nextItem.artist}</p>
-              )}
-            </div>
           </div>
 
           <form className="admin-form" onSubmit={handleSaveBroadcastConfig}>

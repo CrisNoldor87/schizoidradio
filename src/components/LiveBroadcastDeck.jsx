@@ -1,20 +1,19 @@
-import { formatAudioBadge, formatBytes, formatDuration } from '../services/radioApi.js';
+import { useEffect, useRef, useState } from 'react';
+import { formatDuration } from '../services/radioApi.js';
 import { CometDialLoader } from './CometDialLoader.jsx';
 import { DigitalEqualizer } from './DigitalEqualizer.jsx';
-import { ElectricLogoVisualizer } from './ElectricLogoVisualizer.jsx';
 import { ReflectiveGlassCard } from './ReflectiveGlassCard.jsx';
+import { SpectrumVisualizer } from './SpectrumVisualizer.jsx';
 
-function formatSubtitleLine(item) {
+function formatPublicHistorySubline(item) {
   if (!item) return '';
   if (item.type === 'clip') {
-    return item.album || item.categoryLabel || 'Schizoid Radio Studio';
+    return 'Schizoid Radio';
   }
   const parts = [];
   if (item.artist) parts.push(item.artist);
   if (item.album) {
     parts.push(item.year ? `${item.album} (${item.year})` : item.album);
-  } else if (item.year) {
-    parts.push(String(item.year));
   }
   return parts.join(' · ') || item.genre || 'Schizoid Radio';
 }
@@ -44,23 +43,45 @@ export function LiveBroadcastDeck({
     duration > 0 ? Math.min(100, Math.max(0, (elapsedSeconds / duration) * 100)) : 0;
 
   const isClipOnAir = current?.type === 'clip';
-  const hasVerifiedTags =
-    current &&
-    current.type === 'track' &&
-    current.metadataSource &&
-    current.metadataSource !== 'filename';
+
+  // Si el servidor tardó en despertar (> 1.2s), mostramos brevemente el 100% antes de abrir la consola
+  const mountTimeRef = useRef(Date.now());
+  const [holdingComplete, setHoldingComplete] = useState(false);
+  const wasWaitingWakeupRef = useRef(Boolean(isLoading && !current));
+
+  useEffect(() => {
+    if (isLoading && !current) {
+      wasWaitingWakeupRef.current = true;
+      return undefined;
+    }
+
+    if (wasWaitingWakeupRef.current && current) {
+      wasWaitingWakeupRef.current = false;
+      const waitedMs = Date.now() - mountTimeRef.current;
+      if (waitedMs >= 1200) {
+        setHoldingComplete(true);
+        const timer = window.setTimeout(() => {
+          setHoldingComplete(false);
+        }, 380);
+        return () => window.clearTimeout(timer);
+      }
+    }
+    return undefined;
+  }, [isLoading, current]);
+
+  const showWakeupLoader = (isLoading && !current) || holdingComplete;
 
   if (error) {
     return (
       <ReflectiveGlassCard
-        badge="SCHIZOID UNIT // SIGNAL LOST"
+        badge="SCHIZOID RADIO · EMISIÓN EN VIVO"
         status="OFFLINE"
         isActive={false}
       >
         <div className="state-card state-card--error" role="alert">
           <h3>
             {error.code === 'DRIVE_NOT_CONFIGURED'
-              ? 'Falta configurar Google Drive en el backend'
+              ? 'Señal en mantenimiento'
               : 'No se pudo sincronizar la señal de Schizoid Radio'}
           </h3>
           <p>{error.message}</p>
@@ -75,50 +96,46 @@ export function LiveBroadcastDeck({
   return (
     <div className="broadcast-layout">
       <ReflectiveGlassCard
-        badge="SCHIZOID RADIO // MASTER RECEIVER"
-        status={isTunedIn ? (isBuffering ? 'BUFFERING' : 'ON AIR · SYNC') : 'READY · LIVE'}
+        badge="SCHIZOID RADIO · SEÑAL EN VIVO"
+        status={isTunedIn ? (isBuffering ? 'BUFFERING' : 'ON AIR') : 'LIVE'}
         isActive={isTunedIn}
       >
-        {isLoading && !current ? (
+        {showWakeupLoader ? (
           <div className="broadcast-loader-stage">
             <CometDialLoader
-              size={118}
+              size={128}
               ticks={36}
-              label="Sintonizando Schizoid Radio…"
-              sublabel="Sincronizando reloj maestro y transmisión continua"
+              showWakeupProgress
+              wakeupDurationMs={17000}
+              completed={holdingComplete}
+              label="Conectando con Schizoid Radio"
             />
           </div>
         ) : (
           <div className="broadcast-hero">
-            <ElectricLogoVisualizer
+            <SpectrumVisualizer
               analyserRef={equalizer.analyserRef}
               isTunedIn={isTunedIn}
               isBuffering={isBuffering}
               isLoading={isLoading}
+              currentTrack={current}
+              elapsedSeconds={elapsedSeconds}
+              durationSeconds={duration}
+              volume={volume}
+              isMuted={isMuted}
+              onTuneToggle={onTuneToggle}
+              onVolumeChange={onVolumeChange}
+              onToggleMute={onToggleMute}
             />
 
             <div className="broadcast-info">
               <div className="broadcast-info__topline">
                 <span className={`type-chip ${isClipOnAir ? 'type-chip--studio' : 'type-chip--music'}`}>
-                  {isClipOnAir ? `CABINA · ${current.categoryLabel}` : 'AL AIRE AHORA · SEÑAL ÚNICA'}
+                  {isClipOnAir ? 'SCHIZOID RADIO · EN ANTENA' : 'AL AIRE AHORA'}
                 </span>
                 {current?.genre && !isClipOnAir && (
                   <span className="tag tag--purple">{current.genre}</span>
                 )}
-                {hasVerifiedTags && (
-                  <span
-                    className="tag tag--verified"
-                    title={`Metadatos leídos directamente del archivo (${current.metadataSource})`}
-                  >
-                    {current.metadataSource}
-                  </span>
-                )}
-                {broadcastState?.broadcastSettings?.activeGenre &&
-                  broadcastState.broadcastSettings.activeGenre !== 'ALL' && (
-                    <span className="tag tag--red">
-                      Bloque: {broadcastState.broadcastSettings.activeGenre}
-                    </span>
-                  )}
               </div>
 
               <div className="track-identity">
@@ -128,14 +145,15 @@ export function LiveBroadcastDeck({
                 {current && (
                   <p className="broadcast-artist">
                     {isClipOnAir
-                      ? current.artist || 'Schizoid Radio Studio'
+                      ? 'Schizoid Radio'
                       : current.artist || 'Artista desconocido'}
                   </p>
                 )}
               </div>
 
-              {current ? (
-                <div className="track-credits" aria-label="Ficha técnica de la pista">
+              {/* Solo información editorial estándar de radios online (Álbum y Año) */}
+              {current && !isClipOnAir && (current.album || current.year) && (
+                <div className="track-credits" aria-label="Información del lanzamiento">
                   {current.album && (
                     <span className="credit-pill">
                       <span className="credit-pill__k">Álbum</span>
@@ -148,27 +166,10 @@ export function LiveBroadcastDeck({
                       <span className="credit-pill__v">{current.year}</span>
                     </span>
                   )}
-                  {current.trackNumber && !isClipOnAir && (
-                    <span className="credit-pill">
-                      <span className="credit-pill__k">Pista</span>
-                      <span className="credit-pill__v">#{current.trackNumber}</span>
-                    </span>
-                  )}
-                  <span className="credit-pill credit-pill--audio">
-                    <span className="credit-pill__k">Audio</span>
-                    <span className="credit-pill__v">
-                      {current.quality ||
-                        `${current.format || formatAudioBadge(current.mimeType, current.name)} · ${formatBytes(current.size)}`}
-                    </span>
-                  </span>
                 </div>
-              ) : (
-                <p className="broadcast-hint">
-                  Emisión continua sincronizada en tiempo real para todos los oyentes.
-                </p>
               )}
 
-              {/* Barra de progreso SOLO LECTURA (el oyente no controla ni adelanta la transmisión) */}
+              {/* Barra de progreso SOLO LECTURA */}
               <div className="live-timeline" aria-label="Progreso en vivo de la emisión">
                 <div className="live-timeline__bar-wrap">
                   <div className="live-timeline__bar">
@@ -186,16 +187,16 @@ export function LiveBroadcastDeck({
                 <div className="live-timeline__meta">
                   <span>{formatDuration(elapsedSeconds)}</span>
                   <span className="live-timeline__sync-label live-timeline__sync-label--full">
-                    ● TRANSMISIÓN CONTINUA SINCRONIZADA
+                    ● TRANSMISIÓN EN VIVO
                   </span>
                   <span className="live-timeline__sync-label live-timeline__sync-label--short">
-                    ● EN VIVO · SYNC
+                    ● EN VIVO
                   </span>
                   <span>{duration > 0 ? formatDuration(duration) : '--:--'}</span>
                 </div>
               </div>
 
-              {/* Controles del receptor de radio (Sintonizar + Volumen + Resincronizar) */}
+              {/* Controles del receptor de radio */}
               <div className="receiver-controls">
                 <button
                   type="button"
@@ -237,7 +238,7 @@ export function LiveBroadcastDeck({
                     type="button"
                     className="btn btn--ghost btn--compact"
                     onClick={onResync}
-                    title="Resincronizar al segundo exacto del servidor"
+                    title="Resincronizar con la señal en vivo"
                   >
                     Resincronizar
                   </button>
@@ -276,18 +277,24 @@ export function LiveBroadcastDeck({
           {next ? (
             <div className="up-next-box">
               <div className="up-next-box__badges">
-                <span className={`tag ${next.type === 'clip' ? 'tag--red' : 'tag--purple'}`}>
-                  {next.type === 'clip' ? next.categoryLabel : next.genre}
-                </span>
-                {next.year && <span className="tag">{next.year}</span>}
-                <span className="tag">{formatDuration(next.durationSeconds)}</span>
+                {next.genre && next.type !== 'clip' && (
+                  <span className="tag tag--purple">{next.genre}</span>
+                )}
+                {next.type === 'clip' && (
+                  <span className="tag tag--red">Schizoid Radio</span>
+                )}
+                {next.year && next.type !== 'clip' && (
+                  <span className="tag">{next.year}</span>
+                )}
               </div>
               <p className="up-next-box__title">{next.title}</p>
               <p className="up-next-box__artist">
-                {next.artist || (next.type === 'clip' ? 'Schizoid Radio Studio' : 'Artista desconocido')}
+                {next.type === 'clip'
+                  ? 'Schizoid Radio'
+                  : next.artist || 'Artista desconocido'}
               </p>
-              {next.album && (
-                <p className="up-next-box__sub">Álbum: {next.album}</p>
+              {next.album && next.type !== 'clip' && (
+                <p className="up-next-box__sub">{next.album}</p>
               )}
             </div>
           ) : (
@@ -297,13 +304,13 @@ export function LiveBroadcastDeck({
 
         <div className="schedule-card">
           <div className="schedule-card__header">
-            <span className="schedule-card__eyebrow">BITÁCORA DE EMISIÓN</span>
+            <span className="schedule-card__eyebrow">HISTORIAL RECIENTE</span>
             <h3>Recién sonó</h3>
           </div>
 
           {history.length === 0 ? (
             <p className="muted-copy">
-              El historial aparecerá conforme avancen las pistas y conectores al aire.
+              Las canciones recientes aparecerán conforme avance la emisión en vivo.
             </p>
           ) : (
             <ul className="history-list" role="list">
@@ -312,11 +319,13 @@ export function LiveBroadcastDeck({
                   <span className="history-row__idx">{String(idx + 1).padStart(2, '0')}</span>
                   <div className="history-row__info">
                     <span className="history-row__title">{item.title}</span>
-                    <span className="history-row__sub">{formatSubtitleLine(item)}</span>
+                    <span className="history-row__sub">{formatPublicHistorySubline(item)}</span>
                   </div>
-                  <span className={`tag ${item.type === 'clip' ? 'tag--red' : 'tag--purple'}`}>
-                    {item.type === 'clip' ? item.categoryLabel : item.genre}
-                  </span>
+                  {item.genre && (
+                    <span className={`tag ${item.type === 'clip' ? 'tag--red' : 'tag--purple'}`}>
+                      {item.type === 'clip' ? 'Emisora' : item.genre}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

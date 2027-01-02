@@ -4,7 +4,6 @@ export function Header({
   isTunedIn,
   isLive,
   listenersCount,
-  totalTracks,
   activeView,
   isAdminAuthenticated,
   onToggleView,
@@ -57,15 +56,9 @@ export function Header({
           {statusLabel}
         </span>
 
-        <span className="meta-pill" title="Oyentes conectados a la transmisión sincronizada">
-          {listenersCount} {listenersCount === 1 ? 'oyente' : 'oyentes'}
+        <span className="meta-pill" title="Oyentes sintonizados en vivo">
+          {listenersCount} {listenersCount === 1 ? 'oyente en línea' : 'oyentes en línea'}
         </span>
-
-        {totalTracks > 0 && (
-          <span className="meta-pill meta-pill--subtle" title="Catálogo activo en rotación">
-            {totalTracks} pistas
-          </span>
-        )}
       </div>
     </header>
   );

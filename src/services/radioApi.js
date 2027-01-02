@@ -94,20 +94,9 @@ function buildFallbackBroadcastFromTracks(tracksPayload) {
       artist: t.artist || '',
       album: t.album || '',
       year: t.year || null,
-      trackNumber: t.trackNumber || null,
-      format: t.format || '',
-      quality: t.quality || '',
-      metadataSource: t.metadataSource || 'filename',
-      name: t.name,
       genre: t.genre || 'General',
-      folder: t.folder || 'General',
-      category: 'music',
-      categoryLabel: 'Música',
-      mimeType: t.mimeType,
-      size: t.size,
       streamUrl: t.streamUrl || `/api/stream/${encodeURIComponent(t.id)}`,
       durationSeconds: dur,
-      durationConfirmed: false,
     };
   };
 
@@ -203,6 +192,17 @@ export async function fetchAdminClips(token) {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
     },
+  });
+  return parseJsonResponse(response);
+}
+
+export async function fetchAdminBroadcastState(token) {
+  const response = await fetch(resolveApiUrl('/api/admin/broadcast/state'), {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    cache: 'no-store',
   });
   return parseJsonResponse(response);
 }

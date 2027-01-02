@@ -436,7 +436,6 @@ export default function App() {
           isTunedIn={isTunedIn}
           isLive={Boolean(broadcastState?.live)}
           listenersCount={broadcastState?.listenersCount || 0}
-          totalTracks={broadcastState?.totalTracks || 0}
           activeView={activeView}
           isAdminAuthenticated={Boolean(adminToken)}
           onToggleView={() => setActiveView((view) => (view === 'admin' ? 'radio' : 'admin'))}

@@ -1,39 +1,78 @@
 import { useEffect, useRef, useState } from 'react';
 
+function getWakeupStageCopy(pct) {
+  if (pct >= 100) return '¡Señal en vivo lista!';
+  if (pct >= 88) return 'Conectando transmisión en vivo…';
+  if (pct >= 60) return 'Sincronizando señal maestra…';
+  if (pct >= 26) return 'Activando motor de audio…';
+  return 'Despertando servidor de emisión…';
+}
+
 /**
- * Loader animado inspirado en React Bits `micro/comet-dial`:
- * anillo de marcas radiales con cabeza luminosa y estela tipo cometa
- * en rojo carmesí y morado oscuro.
+ * Loader animado inspirado en React Bits `micro/comet-dial`.
+ * Cuando `showWakeupProgress` está activo, escala el progreso del 0% al 100%
+ * sobre la ventana típica de despertar del servidor (~15 a 18 segundos).
  */
 export function CometDialLoader({
-  size = 92,
+  size = 96,
   ticks = 32,
   label = 'Sincronizando…',
   sublabel = '',
   compact = false,
+  showWakeupProgress = false,
+  wakeupDurationMs = 17000,
+  completed = false,
 }) {
   const [headAngle, setHeadAngle] = useState(0);
+  const [progressPct, setProgressPct] = useState(0);
   const rafRef = useRef(0);
+  const startTimeRef = useRef(0);
+
+  useEffect(() => {
+    startTimeRef.current = performance.now();
+    setProgressPct(completed ? 100 : 0);
+  }, [showWakeupProgress]);
+
+  useEffect(() => {
+    if (completed) {
+      setProgressPct(100);
+    }
+  }, [completed]);
 
   useEffect(() => {
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    if (reducedMotion) {
-      return undefined;
-    }
-
     let lastTime = performance.now();
+    if (!startTimeRef.current) {
+      startTimeRef.current = lastTime;
+    }
     let angle = 0;
 
     const step = (now) => {
       if (!document.hidden) {
         const dt = Math.min(0.05, (now - lastTime) / 1000);
-        // Velocidad con leve modulación orgánica tipo inercia de dial
-        const speed = 210 + 75 * Math.sin(now * 0.0032);
-        angle = (angle + speed * dt) % 360;
-        setHeadAngle(angle);
+        if (!reducedMotion) {
+          const speed = 210 + 75 * Math.sin(now * 0.0032);
+          angle = (angle + speed * dt) % 360;
+          setHeadAngle(angle);
+        }
+
+        if (showWakeupProgress && !completed) {
+          const elapsed = Math.max(0, now - startTimeRef.current);
+          let nextPct = 0;
+          if (elapsed <= wakeupDurationMs) {
+            const tNorm = elapsed / wakeupDurationMs;
+            // Curva continua calibrada para 15–18 s (0% -> 96%)
+            nextPct = Math.min(96, Math.round(96 * (1 - Math.pow(1 - tNorm, 1.32))));
+          } else {
+            // Si tarda un poco más de 18 s, avanza suavemente hasta 99% sin congelarse
+            const extra = Math.floor((elapsed - wakeupDurationMs) / 1800);
+            nextPct = Math.min(99, 96 + extra);
+          }
+          setProgressPct((prev) => (nextPct > prev ? nextPct : prev));
+        }
       }
       lastTime = now;
       rafRef.current = window.requestAnimationFrame(step);
@@ -41,17 +80,20 @@ export function CometDialLoader({
 
     rafRef.current = window.requestAnimationFrame(step);
     return () => window.cancelAnimationFrame(rafRef.current);
-  }, []);
+  }, [showWakeupProgress, wakeupDurationMs, completed]);
 
+  const effectivePct = completed ? 100 : progressPct;
   const center = size / 2;
   const outerRadius = center - 5;
   const tickLength = compact ? 7 : 10;
+  const innerCircleRadius = outerRadius - tickLength - 6;
+  const innerCircumference = 2 * Math.PI * Math.max(8, innerCircleRadius);
+  const progressDashOffset = innerCircumference * (1 - effectivePct / 100);
   const cometReachDeg = 145;
 
   const tickElements = [];
   for (let i = 0; i < ticks; i += 1) {
     const deg = (i / ticks) * 360;
-    // Distancia angular detrás de la cabeza del cometa (0..360)
     const behind = (headAngle - deg + 360) % 360;
     const isTrail = behind <= cometReachDeg;
     const intensity = isTrail ? Math.pow(1 - behind / cometReachDeg, 1.65) : 0;
@@ -93,9 +135,15 @@ export function CometDialLoader({
   const headX = center + Math.cos(headRad) * (outerRadius - tickLength * 0.45);
   const headY = center + Math.sin(headRad) * (outerRadius - tickLength * 0.45);
 
+  const displaySublabel = showWakeupProgress
+    ? getWakeupStageCopy(effectivePct)
+    : sublabel;
+
   return (
     <div
-      className={`comet-loader ${compact ? 'comet-loader--compact' : ''}`}
+      className={`comet-loader ${compact ? 'comet-loader--compact' : ''} ${
+        showWakeupProgress ? 'comet-loader--progress' : ''
+      }`}
       role="status"
       aria-live="polite"
     >
@@ -115,16 +163,35 @@ export function CometDialLoader({
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
+            <linearGradient id="cometProgressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#a442d4" />
+              <stop offset="100%" stopColor="#ff1e3c" />
+            </linearGradient>
           </defs>
 
           <circle
             cx={center}
             cy={center}
-            r={outerRadius - tickLength - 5}
-            fill="rgba(8, 5, 14, 0.72)"
-            stroke="rgba(124, 30, 168, 0.3)"
-            strokeWidth="1"
+            r={innerCircleRadius}
+            fill="rgba(8, 5, 14, 0.76)"
+            stroke="rgba(124, 30, 168, 0.25)"
+            strokeWidth={showWakeupProgress ? '2.5' : '1'}
           />
+
+          {showWakeupProgress && (
+            <circle
+              cx={center}
+              cy={center}
+              r={innerCircleRadius}
+              fill="none"
+              stroke="url(#cometProgressGrad)"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeDasharray={innerCircumference}
+              strokeDashoffset={progressDashOffset}
+              transform={`rotate(-90 ${center} ${center})`}
+            />
+          )}
 
           {tickElements}
 
@@ -139,13 +206,25 @@ export function CometDialLoader({
           />
         </svg>
 
-        {!compact && <span className="comet-loader__core-dot" aria-hidden="true" />}
+        {showWakeupProgress ? (
+          <span className="comet-loader__pct">{effectivePct}%</span>
+        ) : (
+          !compact && <span className="comet-loader__core-dot" aria-hidden="true" />
+        )}
       </div>
 
-      {(label || sublabel) && (
+      {(label || displaySublabel || showWakeupProgress) && (
         <div className="comet-loader__copy">
           {label && <span className="comet-loader__label">{label}</span>}
-          {sublabel && <span className="comet-loader__sublabel">{sublabel}</span>}
+          {displaySublabel && <span className="comet-loader__sublabel">{displaySublabel}</span>}
+          {showWakeupProgress && (
+            <div className="comet-loader__bar" aria-hidden="true">
+              <span
+                className="comet-loader__bar-fill"
+                style={{ width: `${effectivePct}%` }}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -588,6 +588,44 @@ code {
   color: var(--text-muted);
 }
 
+.comet-loader--progress .comet-loader__copy {
+  align-items: center;
+  gap: 0.34rem;
+  width: min(268px, 100%);
+}
+
+.comet-loader__pct {
+  position: absolute;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.18rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow: 0 0 16px rgba(255, 30, 60, 0.75);
+  pointer-events: none;
+}
+
+.comet-loader__bar {
+  width: min(240px, 76vw);
+  max-width: 100%;
+  height: 6px;
+  margin-top: 0.28rem;
+  border-radius: 999px;
+  background: rgba(59, 10, 84, 0.56);
+  border: 1px solid rgba(164, 66, 212, 0.36);
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.comet-loader__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--purple-bright), var(--red), var(--red-bright));
+  box-shadow: 0 0 12px rgba(255, 30, 60, 0.65);
+  transition: width 0.22s ease-out;
+}
+
 .admin-loader-inline {
   display: flex;
   justify-content: center;
@@ -601,7 +639,7 @@ code {
 }
 
 /* =========================================================
-   Electric Logo Spectrum Visualizer (React Bits electric-logo)
+   Generative Spectrum Visualizer & Fullscreen Theater (No Logo)
    ========================================================= */
 .main-stack,
 .broadcast-layout {
@@ -648,6 +686,60 @@ code {
   display: block;
 }
 
+.visualizer-stage-controls {
+  position: absolute;
+  inset: 8px 8px auto 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.viz-mini-btn {
+  pointer-events: auto;
+  border: 1px solid rgba(164, 66, 212, 0.42);
+  background: rgba(8, 4, 15, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f3e8ff;
+  border-radius: 999px;
+  padding: 0.24rem 0.52rem;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.viz-mini-btn:hover {
+  border-color: var(--red-bright);
+  background: rgba(34, 9, 48, 0.88);
+  color: #ffffff;
+}
+
+.viz-mini-btn:active {
+  transform: scale(0.96);
+}
+
+.viz-mini-btn--expand {
+  flex-shrink: 0;
+  border-color: rgba(255, 30, 60, 0.55);
+  background: linear-gradient(135deg, rgba(229, 9, 36, 0.34), rgba(59, 10, 84, 0.82));
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.viz-mini-btn--expand:hover {
+  background: linear-gradient(135deg, rgba(255, 30, 60, 0.65), rgba(107, 29, 143, 0.9));
+  box-shadow: 0 0 14px rgba(229, 9, 36, 0.52);
+}
+
 .electric-stage__loader-overlay {
   position: absolute;
   inset: 0;
@@ -675,6 +767,212 @@ code {
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 0 14px rgba(229, 9, 36, 0.65);
+}
+
+/* Fullscreen / Immersive Visualizer Portal */
+.viz-theater {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 9999;
+  background: #040208;
+  overflow: hidden;
+  user-select: none;
+}
+
+.viz-theater--idle {
+  cursor: none;
+}
+
+.viz-theater__canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.viz-theater__hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(0.85rem, 2.4vw, 1.75rem);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.viz-theater__hud--visible {
+  opacity: 1;
+}
+
+.viz-theater__topbar {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  padding: 0.72rem 1rem;
+  border-radius: 16px;
+  background: rgba(10, 5, 18, 0.74);
+  border: 1px solid rgba(164, 66, 212, 0.34);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.62);
+}
+
+.viz-theater__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  color: #f5effa;
+  min-width: 0;
+}
+
+.viz-theater__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red-bright);
+  box-shadow: 0 0 12px var(--red-bright);
+  flex-shrink: 0;
+  animation: pulse 1.4s infinite;
+}
+
+.viz-theater__modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.viz-mode-pill {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 0.32rem 0.78rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.viz-mode-pill:hover {
+  border-color: var(--border-red);
+  color: #ffffff;
+}
+
+.viz-mode-pill--active {
+  background: linear-gradient(135deg, var(--red), var(--purple-dark));
+  border-color: var(--red-bright);
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(229, 9, 36, 0.36);
+}
+
+.viz-theater__close {
+  flex-shrink: 0;
+  border-color: rgba(255, 30, 60, 0.45);
+}
+
+.viz-theater__bottombar {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 1.4rem;
+  padding: 1rem 1.25rem;
+  border-radius: 18px;
+  background: rgba(10, 5, 18, 0.76);
+  border: 1px solid rgba(164, 66, 212, 0.34);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68);
+}
+
+.viz-theater__now {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.viz-theater__eyebrow {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  color: var(--red-bright);
+  text-transform: uppercase;
+}
+
+.viz-theater__title {
+  margin: 0;
+  font-size: clamp(1.08rem, 2.4vw, 1.4rem);
+  font-weight: 900;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.viz-theater__artist {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #e4c9ff;
+  overflow-wrap: anywhere;
+}
+
+.viz-theater__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  margin-top: 0.35rem;
+  max-width: 480px;
+  width: 100%;
+}
+
+.viz-theater__progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(59, 10, 84, 0.56);
+  overflow: hidden;
+}
+
+.viz-theater__progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--purple-bright), var(--red), var(--red-bright));
+  transition: width 0.25s linear;
+}
+
+.viz-theater__progress-times {
+  display: flex;
+  justify-content: space-between;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.viz-theater__controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
 }
 
 /* Broadcast Info */
@@ -1488,6 +1786,75 @@ code {
   text-overflow: ellipsis;
 }
 
+/* Ficha técnica exclusiva de Cabina Admin */
+.tech-monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.95rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.tech-monitor-box {
+  padding: 0.95rem 1.05rem;
+  border-radius: 14px;
+  background: rgba(6, 4, 10, 0.74);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.tech-monitor-box__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tech-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  margin-top: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.tech-kv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tech-kv > span {
+  font-weight: 700;
+  color: #d9c8ec;
+  flex-shrink: 0;
+}
+
+.tech-kv code {
+  font-size: 0.74rem;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.tech-kv-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-top: 0.2rem;
+}
+
 .admin-storage-hint {
   margin: 0.2rem 0 0;
   font-size: 0.78rem;
@@ -1696,12 +2063,13 @@ code {
   }
 
   .electric-stage {
-    width: min(224px, 100%);
+    width: min(252px, 100%);
     margin: 0 auto;
   }
 
   .schedule-grid,
-  .admin-grid {
+  .admin-grid,
+  .tech-monitor-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1793,7 +2161,55 @@ code {
   }
 
   .electric-stage {
-    width: min(200px, 68vw);
+    width: min(236px, 100%);
+  }
+
+  .viz-mini-btn {
+    font-size: 0.62rem;
+    padding: 0.22rem 0.46rem;
+  }
+
+  .viz-theater__hud {
+    padding: 0.7rem;
+  }
+
+  .viz-theater__topbar {
+    padding: 0.65rem 0.78rem;
+    gap: 0.5rem;
+  }
+
+  .viz-theater__brand {
+    font-size: 0.62rem;
+    letter-spacing: 0.07em;
+  }
+
+  .viz-theater__modes {
+    flex: 1 1 100%;
+    order: 3;
+    justify-content: center;
+  }
+
+  .viz-mode-pill {
+    font-size: 0.68rem;
+    padding: 0.26rem 0.6rem;
+  }
+
+  .viz-theater__bottombar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.85rem;
+    gap: 0.75rem;
+  }
+
+  .viz-theater__now {
+    flex: none;
+  }
+
+  .viz-theater__controls {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 0.55rem;
   }
 
   .credit-pill {
