@@ -110,8 +110,10 @@ export function useAudioEqualizer(audioRef) {
         });
 
         const analyser = ctx.createAnalyser();
-        analyser.fftSize = 128;
-        analyser.smoothingTimeConstant = 0.8;
+        analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.62;
+        analyser.minDecibels = -92;
+        analyser.maxDecibels = -12;
 
         let currentNode = source;
         for (const filter of filters) {

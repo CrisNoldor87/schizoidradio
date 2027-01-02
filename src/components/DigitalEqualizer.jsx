@@ -33,17 +33,18 @@ export function DigitalEqualizer({
       const data = new Uint8Array(analyser.frequencyBinCount);
       analyser.getByteFrequencyData(data);
 
-      const binRanges = [
-        [0, 2],
-        [2, 5],
-        [5, 10],
-        [10, 18],
-        [18, 30],
-        [30, 44],
-        [44, Math.max(45, data.length - 1)],
-      ];
+      const sampleRate = analyser.context?.sampleRate || 48000;
+      const nyquist = sampleRate / 2;
+      const hzEdges = [20, 110, 250, 600, 2000, 5500, 11000, 18000];
+      const hzToBin = (hz) =>
+        Math.min(
+          data.length - 1,
+          Math.max(0, Math.round((hz / nyquist) * data.length))
+        );
 
-      const nextLevels = binRanges.map(([start, end]) => {
+      const nextLevels = EQ_BANDS.map((_band, idx) => {
+        const start = hzToBin(hzEdges[idx]);
+        const end = Math.max(start, hzToBin(hzEdges[idx + 1]));
         let sum = 0;
         let count = 0;
         for (let b = start; b <= end && b < data.length; b += 1) {
