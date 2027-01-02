@@ -9,7 +9,7 @@ Aplicación web oficial de **Schizoid Radio** construida con **React 19 + Vite 6
 - **Identidad corporativa y efectos visuales optimizados (inspirados en React Bits):**
   - **Fondo `GhostFibersBackground`:** shader WebGL ligero de fibras luminosas torsionadas en negro/rojo/morado oscuro (escala 0.65×, tope 28 FPS y pausa automática al cambiar de pestaña para mínimo consumo).
   - **Panel `ReflectiveGlassCard`:** cristal transparente (*glassmorphism* que deja pasar el fondo *Ghost Fibers*) combinado con superficie metálica cepillada, inclinación 3D sutil y brillo especular reactivo al cursor.
-  - **Visualizador `SpectrumVisualizer`:** visualizador generativo puro (sin imagen del logo) con 3 escenas reactivas al espectro (`Plasma Orbital`, `Ondas & Espejo`, `Vórtice 3D`) y botón **⤢ Ampliar** a modo inmersivo en pantalla completa.
+  - **Visualizador musical `SpectrumVisualizer` (15 escenas):** sistema DSP de alta resolución (`FFT 1024`) que registra **bajos** (subgraves + golpes de bombo), **medios** y **altos** (compensación psicoacústica + chispas de platillos/agudos) para gobernar 14 shaders WebGL inspirados en React Bits (*Light Tunnel*, *Gradient Waves*, *Molten Metal*, *Sliced Waves*, *Web Threads*, *Topography*, *Plasma Wave*, *Soft Aurora*, *Light Pillar*, *Lightning*, *Balatro*, *Crystalized Ball*, *Aero Shards* y *Ghost Fibers*) más **Plasma Orbital** en la posición 15, con selector directo y botón **⤢ Ampliar** a pantalla completa.
   - **Loaders `CometDialLoader`:** dial circular con estela tipo cometa y temporizador progresivo escalado de `0%` a `100%` sobre la ventana de despertar del servidor (`15–18 s`).
   - **Testigo de estado:** azul verdoso (`#2ef2ce`) para señal **EN LÍNEA / ON AIR** y rojo (`#ff1e3c`) para **OFFLINE**.
 - **Programación diaria de 24 franjas por género (`SlotViewer`):**
@@ -45,6 +45,9 @@ Aplicación web oficial de **Schizoid Radio** construida con **React 19 + Vite 6
     ├── assets/image/logo.png         # Logo oficial de Schizoid Radio
     ├── hooks/
     │   └── useAudioEqualizer.js      # Grafo Web Audio API (7 bandas + AnalyserNode + presets)
+    ├── visualizers/
+    │   ├── audioAnalyzer.js          # Motor DSP de bajos, medios, altos, golpes y textura 64x2
+    │   └── visualizerScenes.js       # 14 shaders WebGL React Bits + catálogo de 15 escenas
     ├── services/
     │   └── radioApi.js               # Cliente REST/SSE para broadcast, streams y API admin
     └── components/
